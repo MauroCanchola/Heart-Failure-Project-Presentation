@@ -1,0 +1,63 @@
+---
+title: "TeamDatawave"
+format: html
+editor: visual
+---
+
+Project Work Below Using Connected CSV which is already somewhat standardized from VSCode, the non hot one encoded vars are standardized.
+
+Remove death_event from data for our x matrix, and then isolate it for y vector to then be used by glmnet
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(caret)
+library(glmnet)
+
+set.seed(3)
+
+data = read_csv("Connected.csv", show_col_types = FALSE)
+x = data %>%
+  select(-death_event)
+y = data$death_event
+
+
+```
+
+Here we are creating a model which could be elastic net, ridge, or lasso based on what the selected alpha is, with it most likely being elastic.
+``` {r}
+set.seed(3)
+elastic = cv.glmnet(as.matrix(x), y, family = "binomial", type.measure = "auc", relax = FALSE)
+plot(elastic)
+elastic$lambda.min
+print(paste0(max(elastic$cvm), " Best auc value from glmnet"))
+coef(elastic, s = "lambda.min")
+```
+Here we are explicitly creating a ridge regression model because we've set the alpha value to 0, and we can examine the coefficients to corroborate that. As well we scaled all the variables, including the hot one encoded vars. 
+```{r}
+set.seed(3)
+scaled_x = scale(x)
+cvfit = cv.glmnet(as.matrix(x), y, family = "binomial", type.measure = "auc", alpha = 0)
+plot(cvfit)
+cvfit$lambda.min
+print(paste0(max(cvfit$cvm), " Best auc value from glmnet where we explicitly look at a ridge regression model"))
+coef(cvfit, s = "lambda.min")
+```
+Here we are explicitly creating a relaxed lasso model by specifying relax = TRUE, and we can see that it is identical to the first model that we showed. So, the first model is showing the auc value for different -Log(lambda) values for the best model, while this one is showing that one as well as other glmnet models created. A relaxed lasso model takes a fitted glmnet object and refits it without penalties, based on which variables were selected, and since they is no penalty they are relaxed.
+```{r}
+set.seed(3)
+relax_fit = cv.glmnet(as.matrix(x), y, family = "binomial", type.measure = "auc", relax = TRUE)
+plot(relax_fit, se.bands = FALSE)
+relax_fit$lambda.min
+print(paste0(max(relax_fit$cvm), " Relaxed fit best auc value"))
+coef(relax_fit, s = "lambda.min")
+```
+
+One thing to note is that the relaxed LASSO will not have the same coefficients as the glmnet model where relax is explicitly set to FALSE, because of the penalties, however they share the same AUC value.
+
+
+
+
+
+
+
